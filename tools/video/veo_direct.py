@@ -72,7 +72,11 @@ class VeoDirect(BaseTool):
             },
             "model": {
                 "type": "string",
-                "enum": ["veo-3.1-generate-preview", "veo-3.1-fast-generate-preview"],
+                "enum": [
+                    "veo-3.1-generate-preview",
+                    "veo-3.1-fast-generate-preview",
+                    "veo-3.1-lite-generate-preview",
+                ],
                 "default": "veo-3.1-generate-preview",
             },
             "aspect_ratio": {"type": "string", "enum": ["16:9", "9:16"], "default": "16:9"},
@@ -95,10 +99,19 @@ class VeoDirect(BaseTool):
     def get_status(self) -> ToolStatus:
         return ToolStatus.AVAILABLE if self._get_api_key() else ToolStatus.UNAVAILABLE
 
+    # Published per-second rates in USD. A model missing from this table is
+    # billed at the highest known rate on purpose: this number is what the
+    # budget gate and the user see before we spend, and an under-quote is the
+    # expensive kind of wrong. Add a model here once its rate is confirmed.
+    RATES_PER_SECOND = {
+        "veo-3.1-generate-preview": 0.40,
+        "veo-3.1-fast-generate-preview": 0.15,
+    }
+
     def estimate_cost(self, inputs: dict[str, Any]) -> float:
         model = inputs.get("model", "veo-3.1-generate-preview")
         duration = int(inputs.get("duration_seconds", 8))
-        per_second = 0.15 if "fast" in model else 0.40
+        per_second = self.RATES_PER_SECOND.get(model, max(self.RATES_PER_SECOND.values()))
         return per_second * duration
 
     def estimate_runtime(self, inputs: dict[str, Any]) -> float:
