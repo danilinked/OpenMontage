@@ -80,7 +80,10 @@ class VeoDirect(BaseTool):
                 "default": "veo-3.1-generate-preview",
             },
             "aspect_ratio": {"type": "string", "enum": ["16:9", "9:16"], "default": "16:9"},
-            "duration_seconds": {"type": "integer", "default": 8},
+            # The API rejects odd lengths: 5 and 7 come back as "out of bound. Please
+            # provide a value between 4 and 8", which reads like a range but is not one.
+            "duration_seconds": {"type": "integer", "enum": [4, 6, 8], "default": 8},
+            "resolution": {"type": "string", "enum": ["720p", "1080p"], "default": "720p"},
             "negative_prompt": {"type": "string"},
             "image_path": {"type": "string", "description": "Local reference image for image_to_video"},
             "output_path": {"type": "string"},
@@ -99,20 +102,24 @@ class VeoDirect(BaseTool):
     def get_status(self) -> ToolStatus:
         return ToolStatus.AVAILABLE if self._get_api_key() else ToolStatus.UNAVAILABLE
 
-    # Published per-second rates in USD. A model missing from this table is
-    # billed at the highest known rate on purpose: this number is what the
-    # budget gate and the user see before we spend, and an under-quote is the
-    # expensive kind of wrong. Add a model here once its rate is confirmed.
+    # Published per-second rates in USD, by model and resolution (video with audio),
+    # from https://ai.google.dev/gemini-api/docs/pricing. A model or resolution missing
+    # from the table is quoted at the highest known rate on purpose: this number is what
+    # the budget gate and the user see before we spend, and an under-quote is the
+    # expensive kind of wrong.
     RATES_PER_SECOND = {
-        "veo-3.1-generate-preview": 0.40,
-        "veo-3.1-fast-generate-preview": 0.15,
+        "veo-3.1-generate-preview": {"720p": 0.40, "1080p": 0.40},
+        "veo-3.1-fast-generate-preview": {"720p": 0.10, "1080p": 0.12},
+        "veo-3.1-lite-generate-preview": {"720p": 0.05, "1080p": 0.08},
     }
 
     def estimate_cost(self, inputs: dict[str, Any]) -> float:
         model = inputs.get("model", "veo-3.1-generate-preview")
         duration = int(inputs.get("duration_seconds", 8))
-        per_second = self.RATES_PER_SECOND.get(model, max(self.RATES_PER_SECOND.values()))
-        return per_second * duration
+        resolution = inputs.get("resolution", "720p")
+        highest = max(r for rates in self.RATES_PER_SECOND.values() for r in rates.values())
+        per_second = self.RATES_PER_SECOND.get(model, {}).get(resolution, highest)
+        return round(per_second * duration, 2)
 
     def estimate_runtime(self, inputs: dict[str, Any]) -> float:
         return 90.0
@@ -142,11 +149,25 @@ class VeoDirect(BaseTool):
                 "mimeType": mime_type or "image/png",
             }
 
+        duration = int(inputs.get("duration_seconds", 8))
+        if duration not in (4, 6, 8):
+            return ToolResult(
+                success=False,
+                error=(
+                    f"duration_seconds must be 4, 6 or 8 (got {duration}). Veo rejects odd "
+                    "lengths; its own message calls this a range between 4 and 8, which it is not."
+                ),
+            )
+
         parameters: dict[str, Any] = {
             "aspectRatio": inputs.get("aspect_ratio", "16:9"),
-            "durationSeconds": inputs.get("duration_seconds", 8),
+            "durationSeconds": duration,
+            "resolution": inputs.get("resolution", "720p"),
         }
-        if inputs.get("negative_prompt"):
+        # The lite model rejects negativePrompt outright (400), so it is dropped for lite
+        # and reported in the result instead of failing every call.
+        negative_dropped = bool(inputs.get("negative_prompt")) and "lite" in model
+        if inputs.get("negative_prompt") and not negative_dropped:
             parameters["negativePrompt"] = inputs["negative_prompt"]
 
         headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
@@ -223,6 +244,7 @@ class VeoDirect(BaseTool):
                 "provider": "google",
                 "model": model,
                 "operation": operation,
+                "negative_prompt_dropped": negative_dropped,
                 "output": str(output_path),
             },
             artifacts=[str(output_path)],
