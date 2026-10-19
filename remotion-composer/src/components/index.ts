@@ -18,3 +18,4 @@ export type { CameraMotion, AnimeSceneProps } from "./AnimeScene";
 export type { TerminalStep } from "./TerminalScene";
 export type { ScreenshotStep, Region, Point } from "./ScreenshotScene";
 export { MeasureScene } from "./MeasureScene";
+export { TechCallout } from "./TechCallout";

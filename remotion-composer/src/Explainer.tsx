@@ -31,6 +31,7 @@ import { ScreenshotScene } from "./components/ScreenshotScene";
 import type { ScreenshotStep } from "./components/ScreenshotScene";
 import { ProviderChip } from "./components/ProviderChip";
 import { MeasureScene } from "./components/MeasureScene";
+import { TechCallout } from "./components/TechCallout";
 import { resolveAsset } from "./lib/resolveAsset";
 import type { ParticleType } from "./components/ParticleOverlay";
 import { resolveTheme, type ThemeConfig, DEFAULT_THEME } from "./Root";
@@ -202,6 +203,15 @@ interface Cut {
   excludeTo?: number;
   excludeLabel?: string;
   kicker?: string;
+  // TechCallout props: marker on the footage, guide line, label and a card
+  anchorX?: number;
+  anchorY?: number;
+  cardX?: number;
+  cardY?: number;
+  cardWidth?: number;
+  cardAspect?: number;
+  reference?: string;
+  name?: string;
   subtitleColor?: string;
   // Component-specific props
   text?: string;
@@ -603,6 +613,23 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
   if (cut.type === "text_card" && cut.text) {
     return maybeWrapWithBg(
       <TextCard text={cut.text} fontSize={cut.fontSize} color={textColor} backgroundColor={bgColor} />
+    );
+  }
+  if (cut.type === "tech_callout") {
+    return maybeWrapWithBg(
+      <TechCallout
+        anchorX={cut.anchorX}
+        anchorY={cut.anchorY}
+        cardX={cut.cardX}
+        cardY={cut.cardY}
+        cardWidth={cut.cardWidth}
+        cardAspect={cut.cardAspect}
+        reference={cut.reference}
+        name={cut.name}
+        cardImage={cut.images?.[0]}
+        accentColor={cut.accentColor}
+        textColor={cut.color}
+      />
     );
   }
   if (cut.type === "measure") {
