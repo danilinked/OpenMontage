@@ -549,7 +549,7 @@ def score_provider(tool, task_context: dict[str, Any]) -> ProviderScore:
                 output_quality = min(1.0, output_quality + 0.10)
             elif matched >= 1:
                 task_fit = min(1.0, task_fit + 0.05)
-        elif matched >= 3 and estimated_cost > 0.15:
+        elif matched >= 3 and (estimated_cost or 0) > 0.15:
             # Symmetric case: no cinematic/audio/lip-sync signal in the brief
             # — don't let a provider's premium multi-feature price tag (native
             # audio, lip-sync, director camera control) buy it the top spot
