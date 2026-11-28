@@ -528,17 +528,7 @@ def score_provider(tool, task_context: dict[str, Any]) -> ProviderScore:
             style_keywords
         )
         cinematic_signal = bool(
-            intent_words
-            & {
-                "cinematic",
-                "film",
-                "movie",
-                "trailer",
-                "teaser",
-                "dramatic",
-                "epic",
-                "premium",
-            }
+            intent_words & {"cinematic", "film", "movie", "trailer", "teaser", "dramatic", "epic", "premium"}
         )
         needs_premium = (
             cinematic_signal
