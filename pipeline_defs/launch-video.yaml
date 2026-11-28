@@ -1,0 +1,216 @@
+name: launch-video
+version: "1.0"
+description: >
+  Launch-video pipeline (OpenMontage port of the /brag skill by latent-spaces).
+  Turns a project directory or a live website into a 15-25s shareable launch
+  video: hook -> reveal -> 2-3 highlights -> punchline, with music, motion and
+  share copy. Visuals are authored as HTML and rendered with HyperFrames
+  (render_runtime='hyperframes'); Remotion is a valid fallback. Reuses the real
+  UI, CSS, fonts and copy of the source instead of re-creating them.
+category: custom
+stability: beta
+default_checkpoint_policy: guided
+
+production_modes:
+  - name: project
+    description: "Input is a code directory: read README, routes, styles, key components"
+    required_tools: [video_compose]
+  - name: website
+    description: "Input is an http(s) URL: render in headless browser, scroll section by section, harvest copy, colors, fonts, assets"
+    required_tools: [video_compose]
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/launch-video/executive-producer
+  budget_default_usd: 1.00
+  max_revisions_per_stage: 2
+  max_send_backs: 2
+  max_wall_time_minutes: 20
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/launch-video/executive-producer
+  - pipelines/launch-video/idea-director
+  - pipelines/launch-video/script-director
+  - pipelines/launch-video/scene-director
+  - pipelines/screen-demo/asset-director
+  - pipelines/screen-demo/edit-director
+  - pipelines/screen-demo/compose-director
+  - pipelines/screen-demo/publish-director
+  - core/hyperframes
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+  also_works:
+    - minimalist-diagram
+  custom_allowed: true
+
+stages:
+  - name: idea
+    skill: pipelines/launch-video/idea-director
+    produces:
+      - brief
+      - decision_log
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - One-sentence what/who/why-different is clear to a stranger
+      - Tone chosen (default, polished, yc-parody, chaotic, deadpan, cinematic, app-store) and justified
+      - Hook identified; no invented claims, numbers or testimonials
+    success_criteria:
+      - Schema-valid brief artifact
+      - Brief states input type (project|website), tone, format and target duration (15-25s)
+
+  - name: script
+    skill: pipelines/launch-video/script-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - script
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Shape is Hook(2-3s) -> Reveal(2-4s) -> 2-3 highlights -> Punchline(2-4s)
+      - Copy is specific to this project, no generic SaaS language
+      - Every on-screen line is readable (~0.3s per word once fully on screen)
+    success_criteria:
+      - Schema-valid script artifact
+      - Section durations sum to the target duration
+
+  - name: scene_plan
+    skill: pipelines/launch-video/scene-director
+    required_artifacts_in:
+      - script
+    optional_artifacts_in:
+      - brief
+    produces:
+      - scene_plan
+    required_tools: []
+    optional_tools:
+      - frame_sampler
+    tools_available:
+      - frame_sampler
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Zoom-crop regions identified for key UI moments
+      - Callout overlay positions don't obscure important UI
+      - Pacing allows viewer to follow the workflow
+    success_criteria:
+      - Schema-valid scene_plan artifact
+      - Every key workflow step has a corresponding scene
+
+  - name: assets
+    skill: pipelines/screen-demo/asset-director
+    required_artifacts_in:
+      - scene_plan
+    optional_artifacts_in:
+      - script
+    produces:
+      - asset_manifest
+    required_tools: []
+    optional_tools:
+      - subtitle_gen
+      - tts_selector
+      - image_selector
+      - diagram_gen
+      - audio_enhance
+    tools_available:
+      - subtitle_gen
+      - tts_selector
+      - image_selector
+      - diagram_gen
+      - audio_enhance
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Subtitle file exists and matches speech timing
+      - Reusable callout overlays (arrows, highlights, masks) are prepared
+      - Audio cleaned of keyboard noise and background hum
+    success_criteria:
+      - Schema-valid asset_manifest artifact
+      - All referenced asset files exist on disk
+
+  - name: edit
+    skill: pipelines/screen-demo/edit-director
+    required_artifacts_in:
+      - scene_plan
+      - asset_manifest
+    optional_artifacts_in:
+      - script
+    produces:
+      - edit_decisions
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Zoom-crop notes are smooth and minimal (no constant motion)
+      - Dead time (loading, typing pauses) trimmed or sped up
+      - Callout timing matches narration
+    success_criteria:
+      - Schema-valid edit_decisions artifact
+      - All cuts reference valid source files and assets
+
+  - name: compose
+    skill: pipelines/screen-demo/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - asset_manifest
+    optional_artifacts_in:
+      - scene_plan
+    produces:
+      - render_report
+      - final_review
+    required_tools:
+      - video_compose
+      - audio_mixer
+    optional_tools:
+      - video_trimmer
+      - audio_enhance
+    tools_available:
+      - video_compose
+      - hyperframes_compose
+      - audio_mixer
+      - video_trimmer
+      - audio_enhance
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Output video is playable and crisp at target resolution
+      - UI text remains readable after crops and scaling
+      - Audio is clear with no keyboard/click noise
+      - "render_runtime in edit_decisions matches proposal_packet — silent swap is a CRITICAL governance violation"
+      - "For synthetic UI/terminal demos, render_runtime='remotion' (TerminalScene) is preferred; render_runtime='hyperframes' is valid for custom HTML UIs — in that case, lint+validate must pass before render"
+    success_criteria:
+      - Schema-valid render_report artifact
+      - Output file exists and passes ffprobe validation
+
+  - name: publish
+    skill: pipelines/screen-demo/publish-director
+    required_artifacts_in:
+      - render_report
+      - final_review
+    optional_artifacts_in:
+      - brief
+    produces:
+      - publish_log
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Metadata includes relevant software/tool keywords
+      - Chapter markers align with workflow steps
+      - Export package is complete
+    success_criteria:
+      - Schema-valid publish_log artifact
+      - Export directory contains video, metadata, and thumbnail concept
