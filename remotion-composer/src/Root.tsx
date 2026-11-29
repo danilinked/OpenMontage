@@ -40,6 +40,22 @@ export interface ThemeConfig {
 }
 
 export const THEMES: Record<string, ThemeConfig> = {
+  "muchocamping": {
+    primaryColor: "#137C61",
+    accentColor: "#F1DD30",
+    backgroundColor: "#FFFFFF",
+    surfaceColor: "#F5F7F6",
+    textColor: "#0F2E27",
+    mutedTextColor: "#5B7A72",
+    headingFont: "Inter",
+    bodyFont: "Inter",
+    monoFont: "JetBrains Mono",
+    chartColors: ["#137C61", "#F1DD30", "#0F2E27", "#5B7A72"],
+    springConfig: { damping: 20, stiffness: 120, mass: 1 },
+    transitionDuration: 0.4,
+    captionHighlightColor: "#137C61",
+    captionBackgroundColor: "rgba(255, 255, 255, 0.85)",
+  },
   "clean-professional": {
     primaryColor: "#2563EB",
     accentColor: "#F59E0B",
@@ -144,6 +160,21 @@ export const Root: React.FC = () => {
         fps={30}
         width={1920}
         height={1080}
+        defaultProps={{
+          cuts: [],
+          overlays: [],
+          captions: [],
+          audio: {},
+        }}
+        calculateMetadata={calculateMetadata}
+      />
+      <Composition
+        id="ExplainerVertical"
+        component={Explainer}
+        durationInFrames={30 * 60}
+        fps={30}
+        width={1080}
+        height={1920}
         defaultProps={{
           cuts: [],
           overlays: [],
