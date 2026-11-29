@@ -5,6 +5,14 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
+import { loadFont as loadJetBrainsMono } from "@remotion/google-fonts/JetBrainsMono";
+
+// Cargar las fuentes explícitamente: si dependen de que el host las tenga
+// instaladas (Inter en un Mac sí, en un VPS Linux no), el render cae en silencio
+// a DejaVu Sans y la plantilla cambia de aspecto según dónde se renderice.
+const { fontFamily: INTER } = loadInter("normal", { weights: ["400", "600", "700", "800"], subsets: ["latin"] });
+const { fontFamily: MONO } = loadJetBrainsMono("normal", { weights: ["500", "700"], subsets: ["latin"] });
 
 interface EditorialSceneProps {
   kicker?: string;
@@ -70,7 +78,7 @@ export const EditorialScene: React.FC<EditorialSceneProps> = ({
         {kicker && (
           <div
             style={{
-              fontFamily: "JetBrains Mono, monospace",
+              fontFamily: `${MONO}, monospace`,
               fontSize: 24,
               fontWeight: 700,
               letterSpacing: "0.12em",
@@ -87,7 +95,7 @@ export const EditorialScene: React.FC<EditorialSceneProps> = ({
         <div
           style={{
             transform: `translateY(${interpolate(rise, [0, 1], [24, 0])}px)`,
-            fontFamily: "Inter, system-ui, sans-serif",
+            fontFamily: `${INTER}, system-ui, sans-serif`,
             fontWeight: 800,
             fontSize: 72,
             lineHeight: 1.1,
@@ -114,7 +122,7 @@ export const EditorialScene: React.FC<EditorialSceneProps> = ({
           >
             <div
               style={{
-                fontFamily: "Inter, system-ui, sans-serif",
+                fontFamily: `${INTER}, system-ui, sans-serif`,
                 fontWeight: 800,
                 fontSize: 58,
                 color: accentColor,
@@ -127,7 +135,7 @@ export const EditorialScene: React.FC<EditorialSceneProps> = ({
               <div
                 style={{
                   marginTop: 6,
-                  fontFamily: "Inter, system-ui, sans-serif",
+                  fontFamily: `${INTER}, system-ui, sans-serif`,
                   fontWeight: 600,
                   fontSize: 22,
                   color: "#0F2E27",
