@@ -11,6 +11,7 @@ import {
 } from "remotion";
 import { loadSpaceGrotesk } from "./lib/localFonts";
 import { TextCard } from "./components/TextCard";
+import { EditorialScene } from "./components/EditorialScene";
 import { StatCard } from "./components/StatCard";
 import { CalloutBox } from "./components/CalloutBox";
 import { ComparisonCard } from "./components/ComparisonCard";
@@ -216,6 +217,7 @@ interface Cut {
   // Component-specific props
   text?: string;
   stat?: string;
+  statLabel?: string;
   subtitle?: string;
   callout_type?: "info" | "warning" | "tip" | "quote";
   title?: string;
@@ -261,6 +263,8 @@ interface Cut {
   accentColor?: string;
   fontSize?: number;
   titleFontSize?: number;
+  backgroundOverlayColor?: string; // RGB triplet e.g. "15,23,42" (default), tint of the readability scrim
+  logo?: boolean; // hero_title: render the MuchoCamping wordmark instead of `text`
   // Animation & transitions
   animation?: string;
   transition_in?: string;
@@ -335,7 +339,38 @@ export interface ExplainerProps {
   };
   captionProps?: CaptionProps; // extra CaptionOverlay props, applied last
   audio?: AudioConfig;
+  brandMark?: {
+    color?: string;
+    accentColor?: string;
+    position?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
+  };
 }
+
+// Persistent brand watermark — hand-drawn vector (triangle + sun), never a raster
+// asset, so it stays crisp regardless of source-logo resolution.
+const BrandMark: React.FC<{
+  color?: string;
+  accentColor?: string;
+  position?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
+}> = ({ color = "#137C61", accentColor = "#F1DD30", position = "bottom-right" }) => {
+  const positionStyle: React.CSSProperties =
+    position === "bottom-left"
+      ? { bottom: 48, left: 40 }
+      : position === "top-right"
+      ? { top: 48, right: 40 }
+      : position === "top-left"
+      ? { top: 48, left: 40 }
+      : { bottom: 48, right: 40 };
+
+  return (
+    <div style={{ position: "absolute", opacity: 0.92, ...positionStyle }}>
+      <svg width="60" height="56" viewBox="0 0 60 56">
+        <polygon points="30,4 56,52 4,52" fill={color} />
+        <circle cx="30" cy="37" r="9" fill={accentColor} />
+      </svg>
+    </div>
+  );
+};
 
 // ---------------------------------------------------------------------------
 // Image Extensions
@@ -511,8 +546,9 @@ const VideoScene: React.FC<{
 const BackgroundImageLayer: React.FC<{
   src: string;
   overlayOpacity?: number;
+  overlayColor?: string;
   children: React.ReactNode;
-}> = ({ src, overlayOpacity = 0.55, children }) => {
+}> = ({ src, overlayOpacity = 0.55, overlayColor = "15,23,42", children }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
@@ -539,7 +575,7 @@ const BackgroundImageLayer: React.FC<{
       {/* Dark overlay for readability */}
       <AbsoluteFill
         style={{
-          background: `rgba(15, 23, 42, ${overlayOpacity})`,
+          background: `rgba(${overlayColor}, ${overlayOpacity})`,
         }}
       />
       {/* Component content on top */}
@@ -553,8 +589,9 @@ const BackgroundVideoLayer: React.FC<{
   src: string;
   startFrom?: number;
   overlayOpacity?: number;
+  overlayColor?: string;
   children: React.ReactNode;
-}> = ({ src, startFrom = 0, overlayOpacity = 0.55, children }) => {
+}> = ({ src, startFrom = 0, overlayOpacity = 0.55, overlayColor = "15,23,42", children }) => {
   const { fps } = useVideoConfig();
 
   return (
@@ -573,7 +610,7 @@ const BackgroundVideoLayer: React.FC<{
       {/* Dark overlay for readability */}
       <AbsoluteFill
         style={{
-          background: `rgba(15, 23, 42, ${overlayOpacity})`,
+          background: `rgba(${overlayColor}, ${overlayOpacity})`,
         }}
       />
       {/* Component content on top */}
@@ -591,6 +628,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
           src={cut.backgroundVideo}
           startFrom={cut.backgroundVideoStart ?? 0}
           overlayOpacity={cut.backgroundOverlay ?? 0.55}
+          overlayColor={cut.backgroundOverlayColor}
         >
           {element}
         </BackgroundVideoLayer>
@@ -601,9 +639,19 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         <BackgroundImageLayer
           src={cut.backgroundImage}
           overlayOpacity={cut.backgroundOverlay ?? 0.55}
+          overlayColor={cut.backgroundOverlayColor}
         >
           {element}
         </BackgroundImageLayer>
+      );
+    }
+    // Solid-color intro/outro cards (no photo/video) — paint an opaque
+    // backdrop instead of letting the animated theme gradient bleed through.
+    if (cut.backgroundColor) {
+      return (
+        <AbsoluteFill style={{ background: cut.backgroundColor }}>
+          {element}
+        </AbsoluteFill>
       );
     }
     return element;
@@ -657,6 +705,18 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
       />
     );
   }
+  if (cut.type === "editorial" && cut.text) {
+    return maybeWrapWithBg(
+      <EditorialScene
+        kicker={cut.kicker}
+        text={cut.text}
+        stat={cut.stat}
+        statLabel={cut.statLabel}
+        accentColor={accent}
+        textColor={textColor}
+      />
+    );
+  }
   if (cut.type === "stat_card" && cut.stat) {
     return maybeWrapWithBg(
       <StatCard stat={cut.stat} subtitle={cut.subtitle} accentColor={accent} backgroundColor={bgColor} />
@@ -690,10 +750,17 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         accentColor={accent}
         textColor={textColor}
         subtitleColor={cut.subtitleColor || theme.mutedTextColor}
-        // A hero over photo/video already has the cut's own overlay for
-        // contrast; the theme scrim on top of it only washes the image out.
+        logo={cut.logo}
+        // A cut that sets its own overlay tint keeps the vignette (production
+        // look); otherwise a hero over photo/video already has the cut's own
+        // overlay for contrast, and the theme scrim on top only washes it out.
+        vignetteColor={cut.backgroundOverlayColor}
         scrimBackground={
-          cut.backgroundImage || cut.backgroundVideo ? "transparent" : heroScrim(theme)
+          cut.backgroundOverlayColor || cut.backgroundColor
+            ? undefined // vignetteColor, o el velo oscuro por defecto sobre un fondo sólido
+            : cut.backgroundImage || cut.backgroundVideo
+              ? "transparent"
+              : heroScrim(theme)
         }
       />
     );
@@ -905,7 +972,7 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
 // ---------------------------------------------------------------------------
 
 export const Explainer: React.FC<ExplainerProps> = (props) => {
-  const { cuts, overlays, captions, audio } = props;
+  const { cuts, overlays, captions, audio, brandMark } = props;
   const { fps, durationInFrames } = useVideoConfig();
 
   // Resolve theme from props — playbook name, theme name, or custom themeConfig
@@ -988,6 +1055,15 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
             );
             return Math.min(fadeIn, fadeOut);
           }}
+        />
+      )}
+
+      {/* Layer 5: Persistent brand watermark */}
+      {brandMark && (
+        <BrandMark
+          color={brandMark.color}
+          accentColor={brandMark.accentColor}
+          position={brandMark.position}
         />
       )}
     </AbsoluteFill>
