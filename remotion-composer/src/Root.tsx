@@ -16,6 +16,7 @@ import { ProductReveal, ProductRevealProps } from "./components/ProductReveal";
 import { CaptionOverlay, WordCaption } from "./components/CaptionOverlay";
 import { CollageBurst, CollageBurstProps } from "./CollageBurst";
 import { LyricOverlay, LyricOverlayProps, calculateLyricOverlayMetadata } from "./LyricOverlay";
+import { MuranoAd, MuranoAdSchema, muranoAdDefaults, calculateMuranoMetadata } from "./MuranoAd";
 
 // ---------------------------------------------------------------------------
 // Theme System — prevents every video from looking like dark fintech
@@ -331,6 +332,18 @@ export const Root: React.FC = () => {
           fadeOutSeconds: 1.5,
           overlay: true,
         } as EndTagProps}
+      />
+      <Composition
+        id="MuranoAd"
+        component={MuranoAd}
+        // Cuadrado nativo 1080x1080; la duracion sale de las escenas (calculateMetadata).
+        durationInFrames={30 * 23.5}
+        fps={30}
+        width={1080}
+        height={1080}
+        schema={MuranoAdSchema}
+        defaultProps={muranoAdDefaults}
+        calculateMetadata={calculateMuranoMetadata}
       />
     </>
   );
